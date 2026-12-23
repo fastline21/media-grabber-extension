@@ -13,12 +13,14 @@ Follow this procedure to review a Pull Request or local branch diff systematical
 
 ## Steps
 
-### 1. Gather PR Metadata and Diff
-Determine the target from the user's request (PR number/URL, branch name, or current branch):
-1. **If a PR number or URL is given and `gh` is available**:
-   - Fetch metadata and description: `gh pr view <pr> --json number,title,body,author,baseRefName,headRefName,files,commits`
-   - Fetch the diff: `gh pr diff <pr>`
-   - Optionally inspect existing comments: `gh pr view <pr> --comments`
+### 1. Gather PR Metadata and Diff (No Local Branch Required)
+Determine the target from the user's request (PR number/URL, branch name, or current branch). **Do not require the PR branch to be checked out locally and do not switch the user's current branch.**
+1. **If a PR number or URL is given and `gh` is available** (works even when locally on `main` or when the PR branch does not exist locally):
+   - Fetch metadata and description: `gh pr view <pr> --json number,title,body,author,baseRefName,headRefName,headRefOid,files,commits`
+   - Fetch the diff directly from GitHub: `gh pr diff <pr>`
+   - Inspect existing comments and CI check status:
+     - `gh pr view <pr> --comments`
+     - `gh pr checks <pr>`
 2. **Fallback (no `gh`, unauthenticated, or reviewing local branch changes)**:
    - Use local git against the base branch (default `main`):
      - `git log <base>..HEAD --oneline`
@@ -27,7 +29,8 @@ Determine the target from the user's request (PR number/URL, branch name, or cur
 
 ### 2. Read Surrounding Context
 Do not review diff hunks in isolation when behavior depends on surrounding code:
-- Read full changed files when control flow, types, or state management are affected.
+- **If the PR branch is checked out locally**: read the full changed files directly from the workspace.
+- **If reviewing a remote PR not checked out locally**: fetch full file contents at the PR's `headRefOid` via `gh api repos/{owner}/{repo}/contents/<path>?ref=<headRefOid>` (decoding base64) when needed, without modifying the local working tree.
 - Check `AGENT.md` for project-specific architecture and guardrails.
 - If reviewing an open PR, check whether `.github/pull_request_template.md` sections (summary, test proofs, change type) are adequately filled.
 
@@ -45,12 +48,17 @@ Evaluate the changes against these criteria:
    - Vanilla TypeScript / zero unnecessary framework bloat.
 4. **Maintainability & Hygiene**: Dead code, debug logs, temporary/untracked test artifacts, weak types (`any`), or unintended formatting churn.
 
-### 4. Verify Build & Types (When Checked Out Locally)
-If the PR branch is checked out locally, run:
-- `npm run typecheck`
-- `npm run build`
-
-Note any failures as blockers in the review.
+### 4. Verify Build, Types, Lint, and Tests
+Inspect `package.json` scripts (`typecheck`, `build`, `lint`, `test`):
+- **When the PR branch is checked out locally**:
+  - Run every script that exists among `npm run typecheck`, `npm run build`, `npm run lint`, and `npm test`.
+  - Report any failures as **Blocker** findings.
+- **When reviewing a remote PR while on another branch (e.g., `main`)**:
+  - Do **not** run local `npm` scripts against the wrong branch.
+  - Instead, report remote CI check results from `gh pr checks <pr>` (if configured).
+- **If `lint` or `test` scripts do not exist in `package.json`**:
+  - Do **not** fail or block the review for missing tooling.
+  - Add a clear **TODO** note in the review summary (e.g., `TODO: Add lint / test scripts in a future development cycle`) so it is tracked for next development.
 
 ### 5. Present Structured Review Report
 Format the review clearly in chat:
@@ -58,14 +66,15 @@ Format the review clearly in chat:
 - **Verdict**: `APPROVE`, `REQUEST CHANGES`, or `COMMENT`
 - **Summary**: 2–3 sentences describing what the PR changes and overall risk level.
 - **Findings** (grouped by severity; omit empty groups):
-  - **Blocker (Must Fix)**: Bugs, security/privacy issues, broken builds, or violated core constraints.
+  - **Blocker (Must Fix)**: Bugs, security/privacy issues, broken builds/tests/lint, or violated core constraints.
   - **Suggestion (Should Fix)**: Edge cases, performance, or maintainability improvements.
   - **Nit (Optional)**: Minor style, naming, or clarity polish.
 - For each finding, include:
   - Exact file path and line number(s).
   - Concise explanation of *why* it matters.
   - Concrete suggested fix or code snippet.
-- **Template / Verification Notes**: Mention missing test proofs or unchecked verification steps if applicable.
+- **Verification & TODOs**:
+  - Report results of checks run (local scripts or `gh pr checks`), template completeness, and any **TODO** notes for missing project checks (`lint`, `test`).
 
 ### 6. Optional: Post Review to GitHub
 Only post to GitHub if the user explicitly asks to submit the review:
