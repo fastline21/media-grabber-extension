@@ -21,8 +21,12 @@ Determine the target from the user's request (PR number/URL, branch name, or cur
    - Inspect existing comments and CI check status:
      - `gh pr view <pr> --comments`
      - `gh pr checks <pr>`
-2. **Fallback (no `gh`, unauthenticated, or reviewing local branch changes)**:
-   - Use local git against the base branch (default `main`):
+2. **Fallback when `gh` is unavailable or unauthenticated**:
+   - **If reviewing a numbered PR / URL**: fetch PR metadata and diff directly from the GitHub REST API (deriving `{owner}/{repo}` from `git remote get-url origin`):
+     - Metadata: `https://api.github.com/repos/{owner}/{repo}/pulls/<pr>`
+     - Diff: same endpoint with header `Accept: application/vnd.github.v3.diff` (or `/pulls/<pr>/files`)
+     - Full file context at head SHA: `https://api.github.com/repos/{owner}/{repo}/contents/<path>?ref=<head_sha>`
+   - **If reviewing local branch changes** (or when API access is unavailable): use local git against the base branch (default `main`):
      - `git log <base>..HEAD --oneline`
      - `git diff --stat <base>...HEAD`
      - `git diff <base>...HEAD`
@@ -30,7 +34,7 @@ Determine the target from the user's request (PR number/URL, branch name, or cur
 ### 2. Read Surrounding Context
 Do not review diff hunks in isolation when behavior depends on surrounding code:
 - **If the PR branch is checked out locally**: read the full changed files directly from the workspace.
-- **If reviewing a remote PR not checked out locally**: fetch full file contents at the PR's `headRefOid` via `gh api repos/{owner}/{repo}/contents/<path>?ref=<headRefOid>` (decoding base64) when needed, without modifying the local working tree.
+- **If reviewing a remote PR not checked out locally**: fetch full file contents at the PR's `headRefOid` via `gh api repos/{owner}/{repo}/contents/<path>?ref=<headRefOid>` (or the GitHub REST API fallback above, decoding base64) when needed, without modifying the local working tree.
 - Check `AGENT.md` for project-specific architecture and guardrails.
 - If reviewing an open PR, check whether `.github/pull_request_template.md` sections (summary, test proofs, change type) are adequately filled.
 

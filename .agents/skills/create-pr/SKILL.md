@@ -26,11 +26,13 @@ Run git checks to understand what will be included in the PR:
   - If there are zero commits ahead of `<base>`, inform the user and stop.
 
 ### 2. Pre-Flight Verification
-When source or config files changed, run the repository checks before opening the PR:
+When source or config files changed, inspect `package.json` and run every script that exists among:
 - `npm run typecheck`
 - `npm run build`
+- `npm run lint`
+- `npm test`
 
-If either fails, report the errors clearly and fix or confirm with the user before proceeding.
+If any fail, report the errors clearly and fix or confirm with the user before proceeding.
 
 ### 3. Draft Title and Body Using the Repo Template
 1. Read `.github/pull_request_template.md` and preserve its exact section structure:
